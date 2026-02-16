@@ -1,0 +1,114 @@
+# openDesk - evaluation / test environment
+#
+# This file is loaded by `helmfile -e test` and overlays
+# `helmfile/environments/default/*.yaml.gotmpl`.
+
+---
+global:
+  # Base domain used for all apps (e.g. portal.<domain>, files.<domain>, …).
+  # Set to your public DNS domain that points to the ELB.
+  domain: "<YOUR_DOMAIN>"  # e.g. "opendesk.example.com"
+
+# DKIM is disabled for evaluation 
+# Notes is not enabled by default, we enable it for evaluation
+apps:
+  dkimpy:
+    enabled: false
+  notes:
+    enabled: true
+
+
+functional:
+  portal:
+    # Link to your portal support page.
+    # Must be a non-empty, valid URL or the portal entry creation will fail
+    # with an error similar to "link must be string not NoneType".
+    linkSupport: "<YOUR_SUPPORT_URL>"  # e.g. "https://support.example.com/opendesk"
+
+annotations:
+  # Attach Jitsi and Mail services to an existing OTC Elastic Load Balancer
+  # by adding the ELB ID annotation. This must be the SAME ELB that your
+  # Ingress NGINX controller uses and whose IP you configure in DNS.
+  jitsiJvb:
+    serviceExternal:
+      # Set to your OTC Elastic Load Balancer ID.
+      kubernetes.io/elb.id: "<YOUR_ELB_ID>"
+      kubernetes.io/elb.lb-algorithm: ROUND_ROBIN
+      kubernetes.io/elb.class: "<YOUR_ELB_CLASS>"
+  openxchangePostfix:
+    serviceExternal:
+      # Use the same ELB ID as for jitsiJvb.
+      kubernetes.io/elb.id: "<YOUR_ELB_ID>"
+      kubernetes.io/elb.lb-algorithm: ROUND_ROBIN
+      kubernetes.io/elb.class: "<YOUR_ELB_CLASS>"
+  openxchangeDovecot:
+    serviceExternal:
+      # Use the same ELB ID as for jitsiJvb.
+      kubernetes.io/elb.id: "<YOUR_ELB_ID>"
+      kubernetes.io/elb.lb-algorithm: ROUND_ROBIN
+      kubernetes.io/elb.class: "<YOUR_ELB_CLASS>"
+
+cluster:
+  service:
+    # Service type for ingress-nginx / external services.
+    type: "LoadBalancer"
+
+  #  RWX storage is disabled, 
+  # because for evaluation purposes we don't need pod replication
+  persistence:
+    readWriteMany:
+      enabled: false
+
+  networking:
+    # Kubernetes cluster Pod network CIDRs.
+    # Some components assume `10.0.0.0/8` by default; set this to the actual
+    # Pod CIDR of your CCE cluster to avoid connectivity / policy issues.
+    cidr:
+      - "<YOUR_CLUSTER_POD_CIDR>" 
+
+    # Public internet-facing IP of your ELB / LoadBalancer.
+    # Required when the ELB has both VPC and internet IPs; set this to the
+    # internet IP so services like Jitsi JVB advertise the correct address
+    # to external clients in WebRTC (SDP).
+    ingressGatewayIP: "<YOUR_ELB_PUBLIC_IP>"  # e.g. "80.158.x.x"
+
+
+  container:
+    # Explicitly specify the container runtime used by the cluster nodes.
+    engine: "containerd"
+
+certificate:
+  issuerRef:
+    # Name and kind of the cert-manager issuer resource to use for TLS.
+    name: "<YOUR_CLUSTER_ISSUER_NAME>"
+    kind: "ClusterIssuer"
+  wildcard: true
+
+persistence:
+  storageClassNames:
+    # REQUIRED
+    RWO: "csi-disk-topology"
+    # OPTIONAL
+    RWX: "csi-sfsturbo"
+  
+
+# Customization overrides for specific releases.
+# Apply Patches
+customization:
+  release:
+    ums:
+      # Fixes missing "opendeskEnterprise" default and invalid securityContext
+      # fields in Nubus / UMS charts.
+      - "../../environments/test/values-nubus-fixes.yaml"
+
+    oxConnector:
+      # Removes invalid "enabled" fields from liveness / readiness probes
+      # in the ox-connector chart.
+      - "../../environments/test/values-oxconnector-probe-fix.yaml"
+
+    openproject:
+      # Adjusts OpenProject tmp directory handling for CCE by disabling
+      # tmp volumes and relaxing readOnlyRootFilesystem.
+      - "../../environments/test/values-openproject-tmpdir-fix.yaml"
+---
+

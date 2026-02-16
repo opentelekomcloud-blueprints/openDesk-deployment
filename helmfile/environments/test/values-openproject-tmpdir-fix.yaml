@@ -1,0 +1,25 @@
+# Workaround for OpenProject temporary directory handling in the evaluation setup.
+# OpenProject relies heavily on writable temp dirs (/tmp, /app/tmp). On Kubernetes,
+# the chart mounts these as emptyDir volumes which do not support the sticky bit
+# (mode 1777) by default, causing the Ruby runtime / seeder jobs to fail with
+# permission errors. For the simple, non-HA evaluation environment we:
+# - Disable the dedicated tmp volumes so OpenProject uses its writable container
+#   filesystem instead (useTmpVolumes: false).
+# - Relax the "readOnlyRootFilesystem" constraint so the container can write there.
+# NOTE: This is intentionally less strict from a security perspective; for hardened
+#       setups, prefer an initContainer or PVC approach as described in the docs.
+
+containerSecurityContext:
+  readOnlyRootFilesystem: false
+
+openproject:
+  useTmpVolumes: false
+
+# If you preconfigure PVCs with the correct permissions / sticky bit
+# you can reference the corresponding PVC names here so they get 
+# mounted into the container:
+# extraVolumeMounts:
+#   - name: tmp        # name of a pre-provisioned volume (e.g. backed by a PVC)
+#     mountPath: /tmp
+#   - name: app-tmp    # another volume with correct access rights
+#     mountPath: /app/tmp
