@@ -1,0 +1,182 @@
+# SPDX-FileCopyrightText: 2026
+# SPDX-License-Identifier: Apache-2.0
+###############################################################################
+# openDesk – production environment overrides
+###############################################################################
+# This file is loaded by `helmfile -e prod`.
+# It overlays `helmfile/environments/default/*.yaml.gotmpl`.
+#
+# Search for "TODO" to find all values you MUST fill in before deployment.
+
+
+###############################################################################
+#  APPS – disable bundled data services, enable production features
+###############################################################################
+apps:
+  # ── User-facing apps ──────────────────────────────────────────────────────
+  notes:
+    enabled: true
+  dkimpy:
+    enabled: true
+
+  clamavSimple:
+    enabled: false
+  clamavDistributed:
+    enabled: true
+
+  # ── Bundled data services → DISABLED in production ────────────────────────
+  # Use OTC managed services instead (except memcached)
+    enabled: false
+  mariadb:
+    enabled: false
+  minio:
+    enabled: false
+  redis:
+    enabled: false
+  memcached:
+    enabled: true
+
+###############################################################################
+# GLOBAL
+###############################################################################
+global:
+  domain: "<PRODUCTION_DOMAIN>" # TODO: set production domain
+
+###############################################################################
+# MONITORING  (requires kube-prometheus-stack in the cluster)
+###############################################################################
+monitoring:
+  prometheus:
+    serviceMonitors:
+      enabled: true
+      labels:
+        release: "kube-prometheus-stack"
+    podMonitors:
+      enabled: true
+      labels:
+        release: "kube-prometheus-stack"
+    prometheusRules:
+      enabled: true
+      labels:
+        release: "kube-prometheus-stack"
+  grafana:
+    dashboards:
+      enabled: true
+      labels:
+        grafana_dashboard: "1"
+
+persistence:
+  storageClassNames:
+    RWO: "csi-disk-topology"
+    RWX: "csi-sfsturbo-opendesk" # OTC SFS Turbo
+
+  storages:
+    clamav:
+      size: "5Gi"
+    dovecot:
+      size: "50Gi" # mail storage (CE)
+    nubusLdapServerData:
+      size: "5Gi"
+    nubusProvisioningNats:
+      size: "10Gi" # recommended for production
+    postfix:
+      size: "10Gi" # mail spool
+    prosody:
+      size: "5Gi"
+    synapse:
+      size: "20Gi" # media / attachments
+    xwiki:
+      size: "20Gi" # attachments
+
+###############################################################################
+# SMTP / EMAIL
+###############################################################################
+smtp:
+  # Uncommet if you want to use a SMTP relay / smarthost for outbound email.
+  # host: "<SMTP_HOST>" # TODO: SMTP relay / smarthost
+  # port: 587
+  # username: "" # TODO: relay authentication user
+  # password: {{ env "SMTP_PASSWORD" | default "" | quote }}
+  # localpartNoReply: "no-reply"
+
+  # Configure DKIM signing for outgoing emails.
+  # Secret name and key must match the ones created
+  dkim:
+    key:
+      secret:
+        name: "dkim-private-key"
+        key: "dkim.key"
+    selector: "default"
+    useED25519: true
+
+
+
+###############################################################################
+# CERTIFICATES & INGRESS
+###############################################################################
+certificate:
+  issuerRef:
+    name: "<CLUSTER_ISSUER_NAME>"
+    kind: "ClusterIssuer"
+  wildcard: true
+
+###############################################################################
+# CLUSTER SETTINGS
+###############################################################################
+cluster:
+  service:
+    type: "LoadBalancer"
+
+  networking:
+    cidr:
+      - "<CLUSTER_POD_CIDR>" # TODO: set cluster CIDR
+    ingressGatewayIP: "<INGRESS_ELB_IP>" # TODO: set internet-facing ELB IP
+
+  container:
+    engine: "containerd"
+
+  persistence:
+    readWriteMany:
+      enabled: true
+
+###############################################################################
+# FUNCTIONAL – portal links
+###############################################################################
+functional:
+  # TODO: add functional settings for your deployment
+  portal:
+    linkSupport: "<SUPPORT_URL>" # TODO: set organization support URL
+
+###############################################################################
+# LOAD BALANCER ANNOTATIONS (ELB)
+###############################################################################
+annotations:
+  jitsiJvb:
+    serviceExternal:
+      kubernetes.io/elb.id: "<JITSI_JVB_ELB_ID>" # TODO: ELB ID
+      kubernetes.io/elb.lb-algorithm: "ROUND_ROBIN"
+      kubernetes.io/elb.class: "<ELB_CLASS>"
+  openxchangePostfix:
+    serviceExternal:
+      kubernetes.io/elb.id: "<POSTFIX_ELB_ID>" # TODO: ELB ID
+      kubernetes.io/elb.lb-algorithm: "ROUND_ROBIN"
+      kubernetes.io/elb.class: "<ELB_CLASS>"
+  openxchangeDovecot:
+    serviceExternal:
+      kubernetes.io/elb.id: "<DOVECOT_ELB_ID>" # TODO: ELB ID
+      kubernetes.io/elb.lb-algorithm: "ROUND_ROBIN"
+      kubernetes.io/elb.class: "<ELB_CLASS>"
+
+###############################################################################
+# CUSTOMIZATION OVERRIDES / PATCHES
+###############################################################################
+customization:
+  release:
+    ums:
+      - "../../environments/prod/values-nubus-fixes.yaml"
+    oxConnector:
+      - "../../environments/prod/values-oxconnector-probe-fix.yaml"
+    openproject:
+      - "../../environments/prod/values-openproject-tmpdir-fix.yaml"
+---
+

@@ -1,0 +1,15 @@
+# Workaround for ox-connector chart bug in evaluation deployment.
+# The chart's livenessProbe and readinessProbe definitions include an
+# "enabled: true" field, which is not part of the Kubernetes Probe schema
+# and causes the deployment to be rejected by the API server / admission
+# webhooks. By setting "enabled: null" we rely on Helm's toYaml rendering
+# to omit this invalid key from the manifest so the probes are accepted.
+# See also the deployment guide section "values-oxconnector-probe-fix.yaml".
+---
+probes:
+  liveness:
+    # Null removes the invalid "enabled" field from the rendered probe.
+    enabled: null
+  readiness:
+    # Null removes the invalid "enabled" field from the rendered probe.
+    enabled: null

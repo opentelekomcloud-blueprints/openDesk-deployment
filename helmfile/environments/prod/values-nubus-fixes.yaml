@@ -1,0 +1,20 @@
+# Workaround for Nubus / UMS chart issues
+# - The "opendeskEnterprise" value has no default in the chart; if unset,
+#   the stack-data-ums job fails at template rendering time. We explicitly
+#   set it to "false" for the Community Edition (no OPENDESK_ENTERPRISE env).
+# - The "nubusKeycloakExtensions" chart defines "securityContext.enabled"
+#   on the proxy container, which is not a valid field in the Kubernetes API
+#   and can be rejected by admission webhooks. Setting it to null removes
+#   the invalid field from the rendered manifest.
+# This file is referenced via "customization.release.ums" in values.yaml.gotmpl.
+---
+nubusStackDataUms:
+  templateContext:
+    # Explicitly disable Enterprise features for CE deployments.
+    opendeskEnterprise: false
+
+nubusKeycloakExtensions:
+  proxy:
+    securityContext:
+      # Null removes this invalid field from the generated manifest.
+      enabled: null

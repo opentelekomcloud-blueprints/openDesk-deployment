@@ -1,0 +1,105 @@
+###############################################################################
+# 3. EXTERNAL DATABASES  (OTC RDS PostgreSQL 15.x / RDS MySQL)
+###############################################################################
+databases:
+  defaults:
+    userConnectionLimit: 200 # raised from 100 for production load
+
+  # ── PostgreSQL databases (OTC RDS for PostgreSQL) ─────────────────────────
+  keycloak:
+    type: "postgresql"
+    name: "keycloak"
+    host: "postgresql"
+    port: 5432
+    username: "keycloak_user"
+    password: {{ env "DB_KEYCLOAK_PASSWORD" | default "" | quote }}
+
+  keycloakExtension:
+    type: "postgresql"
+    name: "keycloak_extensions"
+    host: "postgresql"
+    port: 5432
+    username: "keycloak_extensions_user"
+    password: {{ env "DB_KEYCLOAK_EXT_PASSWORD" | default "" | quote }}
+    ssl: "false"
+
+  synapse:
+    type: "postgresql"
+    name: "matrix"
+    host: "postgresql"
+    port: 5432
+    username: "matrix_user"
+    password: {{ env "DB_SYNAPSE_PASSWORD" | default "" | quote }}
+
+  nextcloud:
+    type: "postgresql"
+    name: "nextcloud"
+    host: "postgresql"
+    port: 5432
+    username: "nextcloud_user"
+    password: {{ env "DB_NEXTCLOUD_PASSWORD" | default "" | quote }}
+
+  notes:
+    type: "postgresql"
+    name: "notes"
+    host: "postgresql"
+    port: 5432
+    username: "notes_user"
+    password: {{ env "DB_NOTES_PASSWORD" | default "" | quote }}
+
+  openproject:
+    type: "postgresql"
+    name: "openproject"
+    host: "postgresql"
+    port: 5432
+    username: "openproject_user"
+    password: {{ env "DB_OPENPROJECT_PASSWORD" | default "" | quote }}
+
+  xwiki:
+    type: "postgresql"
+    name: "xwiki"
+    host: "postgresql"
+    port: 5432
+    username: "xwiki_user"
+    password: {{ env "DB_XWIKI_PASSWORD" | default "" | quote }}
+
+  umsGuardianManagementApi:
+    type: "postgresql"
+    name: "guardianmanagementapi"
+    host: "postgresql"
+    port: 5432
+    username: "guardianmanagementapi_user"
+    password: {{ env "DB_GUARDIAN_PASSWORD" | default "" | quote }}
+
+  umsNotificationsApi:
+    type: "postgresql"
+    name: "notificationsapi"
+    host: "postgresql"
+    port: 5432
+    username: "notificationsapi_user"
+    password: {{ env "DB_NOTIFICATIONS_PASSWORD" | default "" | quote }}
+
+  umsSelfservice:
+    type: "postgresql"
+    name: "selfservice"
+    host: "postgresql"
+    port: 5432
+    username: "selfservice_user"
+    password: {{ env "DB_SELFSERVICE_PASSWORD" | default "" | quote }}
+
+  umsAuthSession:
+    type: "postgresql"
+    name: "nubus_authsession"
+    host: "postgresql"
+    port: 5432
+    username: "authsession_user"
+    password: {{ env "DB_AUTHSESSION_PASSWORD" | default "" | quote }}
+
+  # ── MariaDB databases (OTC RDS for MySQL – MariaDB-compatible) ───────────
+  oxAppSuite:
+    type: "mariadb"
+    name: "configdb"
+    host: "mariadb"
+    port: 3306
+    username: "root" # OX App Suite requires root
+    password: {{ env "MARIA_ROOT_PASSWORD" | default "" | quote }}

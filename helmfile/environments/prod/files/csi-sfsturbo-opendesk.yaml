@@ -1,0 +1,24 @@
+###############################################################################
+# StorageClass for OTC SFS Turbo (RWX) used by openDesk persistent volumes
+###############################################################################
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: csi-sfsturbo-opendesk
+provisioner: everest-csi-provisioner
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+volumeBindingMode: Immediate
+mountOptions:
+  - vers=3
+  - timeo=600
+  - nolock
+  - hard
+parameters:
+  csi.storage.k8s.io/csi-driver-name: sfsturbo.csi.everest.io
+  csi.storage.k8s.io/fstype: nfs
+  everest.io/volume-as: subpath                          # enables auto path generation
+  everest.io/volume-id: <YOUR_SFS_TURBO_ID>  # your SFS Turbo share ID
+  everest.io/share-export-location: "<YOUR_SFS_TURBO_SHARE_ID>:/opendesk" # base dir; PVCs go under this
+  everest.io/share-volume-type: STANDARD
+  everest.io/archive-on-delete: "true"   # archives data instead of deleting on PVC removal

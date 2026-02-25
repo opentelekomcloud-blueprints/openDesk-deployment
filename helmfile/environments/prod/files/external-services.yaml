@@ -1,0 +1,96 @@
+###############################################################################
+# Headless Kubernetes Services + Endpoints for external managed services used
+# by openDesk. Apply this file to give in-cluster pods stable DNS names that
+# resolve to your external / managed service IPs, as the Helm charts expect.
+###############################################################################
+
+# ##############################################################################
+# PostgreSQL  (OTC RDS for PostgreSQL)
+# Used by: keycloak, openproject, oxAppSuite, nextcloud
+# In-cluster DNS: postgresql
+# ##############################################################################
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgresql
+  namespace: "<NAMESPACE>"
+  annotations:
+    opendesk/external-service: "OTC RDS for PostgreSQL"
+spec:
+  clusterIP: None
+  ports:
+    - name: postgresql
+      port: 5432
+      targetPort: 5432
+      protocol: TCP
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: postgresql
+  namespace: "<NAMESPACE>"
+subsets:
+  - addresses:
+      - ip: "<POSTGRESQL_IP>"
+    ports:
+      - name: postgresql
+        port: 5432
+
+# ##############################################################################
+# MariaDB  (OTC RDS for MySQL / MariaDB-compatible)
+# Used by: oxAppSuite
+# In-cluster DNS: mariadb
+# ##############################################################################
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mariadb
+  namespace: "<NAMESPACE>"
+  annotations:
+    opendesk/external-service: "OTC RDS for MySQL (MariaDB-compatible)"
+spec:
+  clusterIP: None
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+      protocol: TCP
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: mariadb
+  namespace: "<NAMESPACE>"
+subsets:
+  - addresses:
+      - ip: "<MARIADB_IP>"
+    ports:
+      - name: mysql
+        port: 3306
+
+# ##############################################################################
+# Redis  (OTC DCS for Redis)
+# Used by: intercomService, nextcloud, notes, oxAppSuite (cache)
+# In-cluster DNS: redis-headless
+#
+# OTC DCS exposes Redis via a DNS hostname.  ExternalName inserts a CNAME so
+# pods resolving "redis-headless" are redirected to the DCS hostname below.
+# No Endpoints object is required.
+# ##############################################################################
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-headless
+  namespace: "<NAMESPACE>"
+  annotations:
+    opendesk/external-service: "OTC DCS for Redis"
+spec:
+  type: ExternalName
+  externalName: "<REDIS_DCS_HOSTNAME>"
+  ports:
+    - name: redis
+      port: 6379
+      protocol: TCP

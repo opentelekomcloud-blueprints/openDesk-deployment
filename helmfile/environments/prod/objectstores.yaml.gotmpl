@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: 2024 Zentrum für Digitale Souveränität der Öffentlichen Verwaltung (ZenDiS) GmbH
+# SPDX-License-Identifier: Apache-2.0
+###############################################################################
+# External object stores (OTC OBS) used by openDesk
+###############################################################################
+---
+{{- $endpoint := "obs.eu-de.otc.t-systems.com" }}
+{{- $region   := "eu-de" }}
+{{- $port     := 443 }}
+
+objectstores:
+  dovecot:
+    bucket: "opendesk-dovecot"
+    endpoint: {{ $endpoint | quote }}
+    region: {{ $region | quote }}
+    username: {{ env "OBS_AK_DOVECOT" | default "" | quote }}
+    secretKey: {{ env "OBS_SK_DOVECOT" | default "" | quote }}
+    storageClass: "STANDARD"
+    useSSL: true
+    pathStyle: true
+    port: {{ $port }}
+  migrations:
+    bucket: "opendesk-migrations"
+    endpoint: {{ $endpoint | quote }}
+    region: {{ $region | quote }}
+    username: {{ env "OBS_AK_MIGRATIONS" | default "" | quote }}
+    secretKey: {{ env "OBS_SK_MIGRATIONS" | default "" | quote }}
+    storageClass: "STANDARD"
+    useSSL: true
+    pathStyle: true
+    port: {{ $port }}
+  nextcloud:
+    bucket: "opendesk-nextcloud"
+    endpoint: {{ $endpoint | quote }}
+    region: {{ $region | quote }}
+    username: {{ env "OBS_AK_NEXTCLOUD" | default "" | quote }}
+    secretKey: {{ env "OBS_SK_NEXTCLOUD" | default "" | quote }}
+    storageClass: "STANDARD"
+    useSSL: true
+    pathStyle: true
+    port: {{ $port }}
+  notes:
+    bucket: "opendesk-notes"
+    endpoint: {{ $endpoint | quote }}
+    region: {{ $region | quote }}
+    username: {{ env "OBS_AK_NOTES" | default "" | quote }}
+    secretKey: {{ env "OBS_SK_NOTES" | default "" | quote }}
+    port: {{ $port }}
+  nubus:
+    bucket: "opendesk-ums"
+    endpoint: {{ $endpoint | quote }}
+    region: {{ $region | quote }}
+    username: {{ env "OBS_AK_UMS" | default "" | quote }}
+    secretKey: {{ env "OBS_SK_UMS" | default "" | quote }}
+  openproject:
+    bucket: "opendesk-openproject"
+    directUploads: true
+    enableSignatureV4Streaming: true
+    endpoint: {{ $endpoint | quote }}
+    region: {{ $region | quote }}
+    username: {{ env "OBS_AK_OPENPROJECT" | default "" | quote }}
+    secretKey: {{ env "OBS_SK_OPENPROJECT" | default "" | quote }}
+    pathStyle: true
+    useIamProfile: false
+  openxchange:
+    bucket: "opendesk-openxchange"
+    endpoint: {{ $endpoint | quote }}
+    # Size in MB
+    maxSize: 100000
+    region: {{ $region | quote }}
+    username: {{ env "OBS_AK_OPENXCHANGE" | default "" | quote }}
+    secretKey: {{ env "OBS_SK_OPENXCHANGE" | default "" | quote }}
+    storageClass: "STANDARD"
+    useSSL: true
+...

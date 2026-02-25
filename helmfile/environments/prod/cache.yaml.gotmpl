@@ -1,0 +1,28 @@
+###############################################################################
+# 5. EXTERNAL CACHES  (OTC DCS Redis 7.x / DCS Memcached 1.6.x)
+###############################################################################
+cache:
+  # ── Redis (OTC DCS for Redis) ─────────────────────────────────────────────
+  intercomService:
+    host: "redis-headless"
+    port: 6379
+    username: "default"
+    password: {{ env "CACHE_REDIS_PASSWORD" | default "" | quote }}
+
+  nextcloud:
+    host: "redis-headless"
+    port: 6379
+    username: "default"
+    password: {{ env "CACHE_REDIS_PASSWORD" | default "" | quote }}
+    tls: false # set true if DCS supports TLS
+
+  notes:
+    host: "redis-headless"
+    port: 6379
+    password: {{ env "CACHE_REDIS_PASSWORD" | default "" | quote }}
+
+  oxAppSuite:
+    host: "redis-headless"
+    port: 6379
+    username: "default"
+    password: {{ env "CACHE_REDIS_PASSWORD" | default "" | quote }}

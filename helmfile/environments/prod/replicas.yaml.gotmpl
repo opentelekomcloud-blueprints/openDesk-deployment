@@ -1,0 +1,47 @@
+###############################################################################
+# Production replicas – baseline scaling for openDesk components
+###############################################################################
+replicas:
+  # IAM — HA
+  keycloak: 2
+  umsLdapServerPrimary: 1 # single writer
+  umsLdapServerSecondary: 1 # read replica
+  umsKeycloakExtensionsProxy: 2
+  umsPortalFrontend: 2
+  umsPortalServer: 2
+  intercomService: 2
+  umsUdmListener: 2
+  nginxS3Gateway: 2
+
+  # Weboffice — scale by active users (1 vCPU / 15 users)
+  collabora: 3
+
+  # Filestore
+  nextcloud: 2 # needs RWX (SFS Turbo)
+  nextcloudNotifyPush: 2
+
+  # Project management
+  openprojectWeb: 2
+  openprojectWorker: 2
+
+  # Mail — must stay at 1 on CE
+  dovecot: 1
+  postfix: 1
+
+  # ClamAV Distributed (if enabled)
+  clamd: 2
+  icap: 2
+  milter: 2
+  freshclam: 1 # NEVER scale above 1
+
+  # Chat / Matrix
+  element: 2
+  synapseWeb: 2
+
+  # Notes
+  notesBackend: 2
+  notesFrontend: 2
+  notesYProvider: 2
+
+  # Supporting / static
+  opendeskStaticFiles: 2

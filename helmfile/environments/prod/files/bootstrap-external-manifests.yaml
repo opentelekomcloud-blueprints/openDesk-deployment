@@ -1,0 +1,402 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Static equivalent of bootstrap-external.sh
+#
+# This file creates the same Kubernetes resources as running the bootstrap
+# script. Use this if you prefer to apply resources declaratively instead of
+# running the shell script.
+#
+# Before applying:
+#   1. Replace every <PLACEHOLDER> value with the real value.
+#   2. Set the correct namespace in every resource (default: opendesk).
+#   3. Replace the container image tags with the versions you are deploying.
+#   4. Set PG_HOST / MARIA_HOST to the actual SVC names.
+#
+# Apply:
+#   kubectl apply -f bootstrap-external-manifests.yaml
+#
+# Watch job progress:
+#   kubectl logs -f job/postgresql-external-bootstrap -n opendesk
+#   kubectl logs -f job/mariadb-external-bootstrap    -n opendesk
+# ──────────────────────────────────────────────────────────────────────────────
+# ##############################################################################
+# PostgreSQL Bootstrap Secret
+# Contains three shell scripts that are mounted into the bootstrap Job pod.
+#
+# init-wait.sh   — polls until the server is reachable
+# init-user.sh   — creates / updates application users with connection limits
+# init-db.sh     — creates databases, sets owners and grants
+#
+# Replace every <PASSWORD> placeholder with the actual password.
+# The passwords here must match the values used in helmfile.
+# ##############################################################################
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgresql-external-job
+  namespace: opendesk
+  labels:
+    app.kubernetes.io/name: postgresql-external-bootstrap
+    app.kubernetes.io/component: bootstrap
+stringData:
+  # ── Wait for PostgreSQL to become available ─────────────────────────────────
+  init-wait.sh: |
+    RETRIES=60
+    until psql -c "select 1" > /dev/null 2>&1 || [ $RETRIES -eq "0" ]; do
+      echo "Waiting 5s for postgres server, $((RETRIES--)) remaining attempts..."
+      sleep 5
+    done
+    if [ ${RETRIES} -eq "0" ]; then
+      echo "Maximum wait attempts exceeded, aborting".
+      exit 1;
+    fi
+
+  # ── Create / update application users ──────────────────────────────────────
+  # Each CREATE/ALTER USER statement uses CONNECTION LIMIT to prevent runaway
+  # connection exhaustion on the shared RDS instance.
+  init-user.sh: |
+    CURRENT_MAX_CONNECTIONS=$(psql -t -c "SHOW max_connections;" | xargs)
+    echo "Current set max_connections ($CURRENT_MAX_CONNECTIONS)."
+
+    echo "Working on keycloak_user..."
+    if psql -tc "SELECT 1 FROM pg_user WHERE usename = 'keycloak_user'" | grep -q 1; then
+      echo "User already exists, updating."
+      psql -c "ALTER USER \"keycloak_user\" WITH ENCRYPTED PASSWORD '<DB_KEYCLOAK_PASSWORD>' CONNECTION LIMIT 200";
+    else
+      echo "User does not exist, creating."
+      psql -c "CREATE USER \"keycloak_user\" WITH ENCRYPTED PASSWORD '<DB_KEYCLOAK_PASSWORD>' CONNECTION LIMIT 200";
+    fi
+
+    echo "Working on keycloak_extensions_user..."
+    if psql -tc "SELECT 1 FROM pg_user WHERE usename = 'keycloak_extensions_user'" | grep -q 1; then
+      echo "User already exists, updating."
+      psql -c "ALTER USER \"keycloak_extensions_user\" WITH ENCRYPTED PASSWORD '<DB_KEYCLOAK_EXT_PASSWORD>' CONNECTION LIMIT 100";
+    else
+      echo "User does not exist, creating."
+      psql -c "CREATE USER \"keycloak_extensions_user\" WITH ENCRYPTED PASSWORD '<DB_KEYCLOAK_EXT_PASSWORD>' CONNECTION LIMIT 100";
+    fi
+
+    echo "Working on notes_user..."
+    if psql -tc "SELECT 1 FROM pg_user WHERE usename = 'notes_user'" | grep -q 1; then
+      echo "User already exists, updating."
+      psql -c "ALTER USER \"notes_user\" WITH ENCRYPTED PASSWORD '<DB_NOTES_PASSWORD>' CONNECTION LIMIT 100";
+    else
+      echo "User does not exist, creating."
+      psql -c "CREATE USER \"notes_user\" WITH ENCRYPTED PASSWORD '<DB_NOTES_PASSWORD>' CONNECTION LIMIT 100";
+    fi
+
+    echo "Working on openproject_user..."
+    if psql -tc "SELECT 1 FROM pg_user WHERE usename = 'openproject_user'" | grep -q 1; then
+      echo "User already exists, updating."
+      psql -c "ALTER USER \"openproject_user\" WITH ENCRYPTED PASSWORD '<DB_OPENPROJECT_PASSWORD>' CONNECTION LIMIT 200";
+    else
+      echo "User does not exist, creating."
+      psql -c "CREATE USER \"openproject_user\" WITH ENCRYPTED PASSWORD '<DB_OPENPROJECT_PASSWORD>' CONNECTION LIMIT 200";
+    fi
+
+    echo "Working on matrix_user..."
+    if psql -tc "SELECT 1 FROM pg_user WHERE usename = 'matrix_user'" | grep -q 1; then
+      echo "User already exists, updating."
+      psql -c "ALTER USER \"matrix_user\" WITH ENCRYPTED PASSWORD '<DB_SYNAPSE_PASSWORD>' CONNECTION LIMIT 200";
+    else
+      echo "User does not exist, creating."
+      psql -c "CREATE USER \"matrix_user\" WITH ENCRYPTED PASSWORD '<DB_SYNAPSE_PASSWORD>' CONNECTION LIMIT 200";
+    fi
+
+    echo "Working on notificationsapi_user..."
+    if psql -tc "SELECT 1 FROM pg_user WHERE usename = 'notificationsapi_user'" | grep -q 1; then
+      echo "User already exists, updating."
+      psql -c "ALTER USER \"notificationsapi_user\" WITH ENCRYPTED PASSWORD '<DB_NOTIFICATIONS_PASSWORD>' CONNECTION LIMIT 100";
+    else
+      echo "User does not exist, creating."
+      psql -c "CREATE USER \"notificationsapi_user\" WITH ENCRYPTED PASSWORD '<DB_NOTIFICATIONS_PASSWORD>' CONNECTION LIMIT 100";
+    fi
+
+    echo "Working on guardianmanagementapi_user..."
+    if psql -tc "SELECT 1 FROM pg_user WHERE usename = 'guardianmanagementapi_user'" | grep -q 1; then
+      echo "User already exists, updating."
+      psql -c "ALTER USER \"guardianmanagementapi_user\" WITH ENCRYPTED PASSWORD '<DB_GUARDIAN_PASSWORD>' CONNECTION LIMIT 100";
+    else
+      echo "User does not exist, creating."
+      psql -c "CREATE USER \"guardianmanagementapi_user\" WITH ENCRYPTED PASSWORD '<DB_GUARDIAN_PASSWORD>' CONNECTION LIMIT 100";
+    fi
+
+    echo "Working on authsession_user..."
+    if psql -tc "SELECT 1 FROM pg_user WHERE usename = 'authsession_user'" | grep -q 1; then
+      echo "User already exists, updating."
+      psql -c "ALTER USER \"authsession_user\" WITH ENCRYPTED PASSWORD '<DB_AUTHSESSION_PASSWORD>' CONNECTION LIMIT 100";
+    else
+      echo "User does not exist, creating."
+      psql -c "CREATE USER \"authsession_user\" WITH ENCRYPTED PASSWORD '<DB_AUTHSESSION_PASSWORD>' CONNECTION LIMIT 100";
+    fi
+
+    echo "Working on selfservice_user..."
+    if psql -tc "SELECT 1 FROM pg_user WHERE usename = 'selfservice_user'" | grep -q 1; then
+      echo "User already exists, updating."
+      psql -c "ALTER USER \"selfservice_user\" WITH ENCRYPTED PASSWORD '<DB_SELFSERVICE_PASSWORD>' CONNECTION LIMIT 100";
+    else
+      echo "User does not exist, creating."
+      psql -c "CREATE USER \"selfservice_user\" WITH ENCRYPTED PASSWORD '<DB_SELFSERVICE_PASSWORD>' CONNECTION LIMIT 100";
+    fi
+
+    echo "Working on nextcloud_user..."
+    if psql -tc "SELECT 1 FROM pg_user WHERE usename = 'nextcloud_user'" | grep -q 1; then
+      echo "User already exists, updating."
+      psql -c "ALTER USER \"nextcloud_user\" WITH ENCRYPTED PASSWORD '<DB_NEXTCLOUD_PASSWORD>' CONNECTION LIMIT 200";
+    else
+      echo "User does not exist, creating."
+      psql -c "CREATE USER \"nextcloud_user\" WITH ENCRYPTED PASSWORD '<DB_NEXTCLOUD_PASSWORD>' CONNECTION LIMIT 200";
+    fi
+
+    echo "Working on xwiki_user..."
+    if psql -tc "SELECT 1 FROM pg_user WHERE usename = 'xwiki_user'" | grep -q 1; then
+      echo "User already exists, updating."
+      psql -c "ALTER USER \"xwiki_user\" WITH ENCRYPTED PASSWORD '<DB_XWIKI_PASSWORD>' CONNECTION LIMIT 100";
+    else
+      echo "User does not exist, creating."
+      psql -c "CREATE USER \"xwiki_user\" WITH ENCRYPTED PASSWORD '<DB_XWIKI_PASSWORD>' CONNECTION LIMIT 100";
+    fi
+
+  # ── Create databases, set ownership and grant privileges ───────────────────
+  init-db.sh: |
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'keycloak'" | grep -q 1 || psql -c "CREATE DATABASE keycloak ";
+    psql -c "ALTER DATABASE keycloak OWNER TO keycloak_user";
+    psql -c "GRANT ALL PRIVILEGES ON DATABASE keycloak TO keycloak_user";
+
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'keycloak_extensions'" | grep -q 1 || psql -c "CREATE DATABASE keycloak_extensions ";
+    psql -c "ALTER DATABASE keycloak_extensions OWNER TO keycloak_extensions_user";
+    psql -c "GRANT ALL PRIVILEGES ON DATABASE keycloak_extensions TO keycloak_extensions_user";
+
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'notes'" | grep -q 1 || psql -c "CREATE DATABASE notes ";
+    psql -c "ALTER DATABASE notes OWNER TO notes_user";
+    psql -c "GRANT ALL PRIVILEGES ON DATABASE notes TO notes_user";
+
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'openproject'" | grep -q 1 || psql -c "CREATE DATABASE openproject ";
+    psql -c "ALTER DATABASE openproject OWNER TO openproject_user";
+    psql -c "GRANT ALL PRIVILEGES ON DATABASE openproject TO openproject_user";
+
+    # matrix/Synapse requires a specific locale (C) and UTF-8 encoding
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'matrix'" | grep -q 1 || psql -c "CREATE DATABASE matrix ENCODING 'UTF8' LC_COLLATE='C' LC_CTYPE='C' template=template0";
+    psql -c "ALTER DATABASE matrix OWNER TO matrix_user";
+    psql -c "GRANT ALL PRIVILEGES ON DATABASE matrix TO matrix_user";
+
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'guardianmanagementapi'" | grep -q 1 || psql -c "CREATE DATABASE guardianmanagementapi ";
+    psql -c "ALTER DATABASE guardianmanagementapi OWNER TO guardianmanagementapi_user";
+    psql -c "GRANT ALL PRIVILEGES ON DATABASE guardianmanagementapi TO guardianmanagementapi_user";
+
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'notificationsapi'" | grep -q 1 || psql -c "CREATE DATABASE notificationsapi ";
+    psql -c "ALTER DATABASE notificationsapi OWNER TO notificationsapi_user";
+    psql -c "GRANT ALL PRIVILEGES ON DATABASE notificationsapi TO notificationsapi_user";
+
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'nubus_authsession'" | grep -q 1 || psql -c "CREATE DATABASE nubus_authsession ";
+    psql -c "ALTER DATABASE nubus_authsession OWNER TO authsession_user";
+    psql -c "GRANT ALL PRIVILEGES ON DATABASE nubus_authsession TO authsession_user";
+
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'selfservice'" | grep -q 1 || psql -c "CREATE DATABASE selfservice ";
+    psql -c "ALTER DATABASE selfservice OWNER TO selfservice_user";
+    psql -c "GRANT ALL PRIVILEGES ON DATABASE selfservice TO selfservice_user";
+
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'nextcloud'" | grep -q 1 || psql -c "CREATE DATABASE nextcloud ";
+    psql -c "ALTER DATABASE nextcloud OWNER TO nextcloud_user";
+    psql -c "GRANT ALL PRIVILEGES ON DATABASE nextcloud TO nextcloud_user";
+
+    # xwiki requires UNICODE encoding
+    psql -tc "SELECT 1 FROM pg_database WHERE datname = 'xwiki'" | grep -q 1 || psql -c "CREATE DATABASE xwiki ENCODING 'UNICODE' template=template0";
+    psql -c "ALTER DATABASE xwiki OWNER TO xwiki_user";
+    psql -c "GRANT ALL PRIVILEGES ON DATABASE xwiki TO xwiki_user";
+
+
+# ##############################################################################
+# PostgreSQL Bootstrap Job
+# Runs the three scripts above sequentially inside a pod.
+# The Job auto-deletes 5 minutes after it completes (ttlSecondsAfterFinished).
+# ##############################################################################
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgresql-external-bootstrap
+  namespace: opendesk
+  labels:
+    app.kubernetes.io/name: postgresql-external-bootstrap
+    app.kubernetes.io/component: bootstrap
+spec:
+  ttlSecondsAfterFinished: 300 # auto-delete 5 min after completion
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgresql-external-bootstrap
+        app.kubernetes.io/component: bootstrap
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      containers:
+        - name: psql
+          # Replace the image tag with the version used by your openDesk release.
+          # You can find the canonical tag in:
+          #   helmfile/environments/default/images.yaml.gotmpl → .images.postgresql
+          image: "docker.io/bitnami/postgresql:15" # <PG_IMAGE> — check images.yaml.gotmpl
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault
+          command:
+            - /bin/sh
+            - -c
+            - "/mnt/bootstrap/init-wait.sh && /mnt/bootstrap/init-user.sh && /mnt/bootstrap/init-db.sh"
+          env:
+            # PGHOST resolves to the headless Service "postgresql" defined above,
+            # which forwards to the external RDS IP via the Endpoints object.
+            - name: PGHOST
+              value: "postgresql"
+            - name: PGPORT
+              value: "5432" # <PG_PORT>
+            - name: PGUSER
+              value: "root" # <PG_ADMIN_USER>
+            - name: PGPASSWORD
+              value: "<PG_ADMIN_PASSWORD>" # RDS admin password
+            - name: PGDATABASE
+              value: "postgres" # connect to this DB to run admin SQL
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          volumeMounts:
+            - mountPath: /mnt/bootstrap/
+              name: bootstrap
+              readOnly: true
+      volumes:
+        - name: bootstrap
+          secret:
+            secretName: postgresql-external-job
+            defaultMode: 0550 # r-xr-x--- — scripts must be executable
+      restartPolicy: Never
+  backoffLimit: 4
+
+# ##############################################################################
+# MariaDB Bootstrap Secret
+# Contains the scripts + seed SQL mounted into the bootstrap Job pod.
+#
+# init-wait.sh        — polls until the server accepts connections
+# init-user-data.sql  — SQL that creates the openxchange_user
+# init-user.sh        — pipes the SQL into mariadb
+# init-db.sh          — creates the database and grants privileges
+# ##############################################################################
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mariadb-external-job
+  namespace: opendesk
+  labels:
+    app.kubernetes.io/name: mariadb-external-bootstrap
+    app.kubernetes.io/component: bootstrap
+stringData:
+  # ── Wait for MariaDB to become available ────────────────────────────────────
+  init-wait.sh: |
+    RETRIES=10
+    until mariadb-admin status --host=mariadb --user=root --password=${MARIADB_ROOT_PASSWORD} > /dev/null 2>&1 || [ $RETRIES -eq 0 ]; do
+      echo "Waiting 30s for mariadb server, $((RETRIES--)) remaining attempts..."
+      sleep 30
+    done
+    if [ ${RETRIES} -eq "0" ]; then
+      echo "Maximum wait attempts exceeded, aborting".
+      exit 1;
+    fi
+
+  # ── SQL: create the OX App Suite user ───────────────────────────────────────
+  init-user-data.sql: |
+    CREATE USER IF NOT EXISTS "openxchange_user"@"%" IDENTIFIED BY "<DB_OX_PASSWORD>";
+    ALTER USER "openxchange_user"@"%" WITH MAX_USER_CONNECTIONS 200;
+    ALTER USER "openxchange_user"@"%" IDENTIFIED BY "<DB_OX_PASSWORD>";
+
+  # ── Apply the SQL via stdin ─────────────────────────────────────────────────
+  init-user.sh: |
+    mariadb --host=mariadb --user=root --password=${MARIADB_ROOT_PASSWORD}
+
+  # ── Create database and grant privileges ────────────────────────────────────
+  init-db.sh: |
+    mariadb --host=mariadb --user=root --password=${MARIADB_ROOT_PASSWORD} -e "CREATE DATABASE IF NOT EXISTS openxchange_dummy;"
+    mariadb --host=mariadb --user=root --password=${MARIADB_ROOT_PASSWORD} -e 'GRANT ALL PRIVILEGES ON openxchange_dummy.* TO "openxchange_user"@"%";'
+    mariadb --host=mariadb --user=root --password=${MARIADB_ROOT_PASSWORD} -e "FLUSH PRIVILEGES;"
+
+
+# ##############################################################################
+# MariaDB Bootstrap Job
+# Runs the scripts above sequentially.  Auto-deletes 5 minutes after completion.
+# ##############################################################################
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mariadb-external-bootstrap
+  namespace: opendesk
+  labels:
+    app.kubernetes.io/name: mariadb-external-bootstrap
+    app.kubernetes.io/component: bootstrap
+spec:
+  ttlSecondsAfterFinished: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mariadb-external-bootstrap
+        app.kubernetes.io/component: bootstrap
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      containers:
+        - name: mariadb
+          # Replace the image tag with the version used by your openDesk release.
+          # You can find the canonical tag in:
+          #   helmfile/environments/default/images.yaml.gotmpl → .images.mariadb
+          image: "docker.io/bitnami/mariadb:10.11" # <MARIA_IMAGE> — check images.yaml.gotmpl
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault
+          command:
+            - /bin/bash
+            - -c
+            - "/mnt/bootstrap/init-wait.sh && /mnt/bootstrap/init-user.sh < /mnt/bootstrap/init-user-data.sql && /mnt/bootstrap/init-db.sh"
+          env:
+            # MARIADB_HOST resolves to the headless Service "mariadb" defined
+            # above, forwarding to the external RDS IP via the Endpoints object.
+            - name: MARIADB_HOST
+              value: "mariadb"
+            - name: MARIADB_ROOT_PASSWORD
+              value: "<MARIA_ROOT_PASSWORD>" # RDS MySQL root password
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          volumeMounts:
+            - mountPath: /mnt/bootstrap/
+              name: bootstrap
+              readOnly: true
+      volumes:
+        - name: bootstrap
+          secret:
+            secretName: mariadb-external-job
+            defaultMode: 0550
+      restartPolicy: Never
+  backoffLimit: 4
